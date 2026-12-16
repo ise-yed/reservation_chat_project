@@ -6,7 +6,8 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
-
+from django.conf import settings
+from django.conf.urls.static import static
 urlpatterns = [
     path("admin/", admin.site.urls),
     # ── Admin Panel (standalone SPA) ──
@@ -25,6 +26,10 @@ urlpatterns = [
     path("api/v1/appointments/", include("apps.appointments.api.v1.urls")),
     path("api/v1/payments/", include("apps.payments.api.v1.urls")),
     path("api/v1/chat/", include("apps.chat.api.v1.urls")),
+    path("api/v1/support/", include("apps.support.api.v1.urls")),
     # ── Admin panel API ──
     path("api/v1/admin/", include("apps.common.api.admin_urls")),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -6,6 +6,7 @@ from apps.common.api.admin_chat import (
 )
 from apps.common.api.dashboard import DashboardStatsView
 from apps.notifications.api.v1.views.admin_deliveries import AdminNotificationDeliveryListView
+from apps.support.api.v1.admin_urls import urlpatterns as support_admin_urlpatterns
 
 urlpatterns = [
     # User management  GET/POST /api/v1/admin/users/   PATCH /api/v1/admin/users/{id}/
@@ -30,3 +31,6 @@ urlpatterns = [
         name="admin-conversation-messages",
     ),
 ]
+
+# Append support admin URLs
+urlpatterns += support_admin_urlpatterns

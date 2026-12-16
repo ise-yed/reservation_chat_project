@@ -15,18 +15,7 @@ from apps.offerings.api.v1.serializers import (
 offering_list_create_schema = extend_schema_view(
     get=extend_schema(
         parameters=[
-            # OpenApiParameter(
-            #     name="category__id",
-            #     description="Filter by category ID (UUID format)",
-            #     required=False,
-            #     type=OpenApiTypes.STR,
-            # ),
-            # OpenApiParameter(
-            #     name="category__slug",
-            #     description="Filter by category slug (e.g., dance)",
-            #     required=False,
-            #     type=OpenApiTypes.STR,
-            # ),
+
             OpenApiParameter(
                 name="search",
                 description="Search in title, description, organization name, provider name, etc.",

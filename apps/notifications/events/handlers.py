@@ -70,7 +70,7 @@ def handle_notification_event(
             user=recipient,
             channel=NotificationChannel.PUSH,
             type=config.notification_type,
-            recipient=str(recipient.pk),  # آیدی کاربر را به عنوان گیرنده ثبت می‌کنیم
+            recipient=str(recipient.pk),  
             subject=_render_text(config.title, context),
             body=_render_text(config.message, context),
             status=NotificationDeliveryStatus.PENDING,

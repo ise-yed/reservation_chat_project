@@ -152,17 +152,15 @@ class AppointmentStatusUpdateSerializer(serializers.Serializer):
 
 class AppointmentReadSerializer(serializers.ModelSerializer):
     """Serializer for reading complete appointment details."""
-
-
     organization = AppointmentOrganizationInlineSerializer(read_only=True)
     branch = AppointmentBranchInlineSerializer(read_only=True)
     customer = UserReadSerializer(read_only=True)
     provider = AppointmentProviderInlineSerializer(read_only=True)
     offering = AppointmentOfferingInlineSerializer(read_only=True)
+    conversation_id = serializers.UUIDField(read_only=True, allow_null=True)
     created_by = UserReadSerializer(read_only=True)
     cancelled_by = UserReadSerializer(read_only=True)
     payment = PaymentReadSerializer(read_only=True, allow_null=True)
-
 
     class Meta:
         model = Appointment
@@ -173,6 +171,7 @@ class AppointmentReadSerializer(serializers.ModelSerializer):
             "customer",
             "provider",
             "offering",
+            "conversation_id",
             "visit_mode",
             "start_at",
             "end_at",

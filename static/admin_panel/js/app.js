@@ -46,6 +46,12 @@ const ROLE_MAP = {
   super_admin: { label: 'سوپر ادمین (SuperAdmin)', cls: 'badge-rose'   },
 };
 
+const TICKET_STATUS_MAP = {
+  open:     { label: 'باز',           cls: 'badge-amber' },
+  answered: { label: 'پاسخ داده شده', cls: 'badge-green' },
+  closed:   { label: 'بسته شده',      cls: 'badge-gray'  },
+};
+
 /* ═══════════════════════════════════════════════════════
    API HELPER (WITH AUTO TOKEN REFRESH & ERROR PARSER)
 ═══════════════════════════════════════════════════════ */
@@ -223,6 +229,8 @@ async function initApp() {
   }
 
   await loadCommonLists();
+  pollAdminTicketUnreadCount();
+  setInterval(pollAdminTicketUnreadCount, 30000);
   navigate('dashboard');
 }
 
@@ -277,9 +285,15 @@ const PAGE_TITLES = {
   payments:      'مدیریت پرداخت‌ها',
   chats:         'مکالمات چت (Read-Only)',
   notifications: 'لاگ ارسال نوتیفیکیشن‌ها',
+  tickets:       'تیکت‌های پشتیبانی',
 };
 
 function navigate(page, params = {}) {
+  if (activeTicketPollInterval) {
+    clearInterval(activeTicketPollInterval);
+    activeTicketPollInterval = null;
+    activeTicketModalId = null;
+  }
   currentPage = page;
   toggleSidebar(false);
   clearGlobalSearch();
@@ -306,6 +320,7 @@ function navigate(page, params = {}) {
     payments:      renderPayments,
     chats:         renderChats,
     notifications: renderNotifications,
+    tickets:       renderTickets,
   };
 
   const fn = routes[page];
@@ -334,6 +349,11 @@ function openModal(title, bodyHTML, footerHTML = '', large = false) {
 }
 
 function closeModal() {
+  if (activeTicketPollInterval) {
+    clearInterval(activeTicketPollInterval);
+    activeTicketPollInterval = null;
+    activeTicketModalId = null;
+  }
   document.getElementById('modal-overlay').classList.remove('open');
 }
 
@@ -2689,7 +2709,7 @@ function renderChatsTable() {
           <thead><tr><th>بیمار (Customer)</th><th>پزشک (Provider)</th><th>آخرین پیام</th><th>آخرین بروزرسانی</th><th>عملیات</th></tr></thead>
           <tbody>
             ${pg.items.length === 0
-              ? `<tr><td colspan="5"><div class="empty"><div class="empty-icon">💬</div><div class="empty-title">مکالمه‌ای برای نمایش وجود ندارد</div><div class="empty-sub">${!usingAdminChatEndpoint ? 'توجه: در حال حاضر اندپوینت /chat/conversations/ فقط مکالمات کاربر لاگین‌شده را برمی‌گرداند. در گام بعدی با افزودن ویوی کوچک ادمین در بک‌اند، تمام مکالمات کلینیک اینجا لیست می‌شوند.' : ''}</div></div></td></tr>`
+              ? `<tr><td colspan="5"><div class="empty"><div class="empty-icon">💬</div><div class="empty-title">مکالمه‌ای برای نمایش وجود ندارد</div></div></td></tr>`
               : pg.items.map(c => `<tr>
                   <td><strong>${escapeHTML(c.customer?.full_name || '—')}</strong><br><span class="td-muted dir-ltr">${escapeHTML(c.customer?.email || '')}</span></td>
                   <td><strong>${escapeHTML(c.provider?.full_name || '—')}</strong><br><span class="td-muted dir-ltr">${escapeHTML(c.provider?.email || '')}</span></td>
@@ -2857,4 +2877,289 @@ function renderNotifsTable() {
       ${renderPagination(pg, 'setNotifsPage')}
     </div>
   `;
+}
+
+/* ═══════════════════════════════════════════════════════
+   SUPPORT TICKETS (ADMIN)
+═══════════════════════════════════════════════════════ */
+let ticketsData = [];
+let ticketsPage = 1;
+let ticketsStatusFilter = '';
+let ticketsSearch = '';
+let activeTicketPollInterval = null;
+let activeTicketModalId = null;
+
+async function pollAdminTicketUnreadCount() {
+  if (!authToken) return;
+  try {
+    const res = await apiGet('/admin/support/tickets/unread-count/');
+    const badge = document.getElementById('admin-tickets-badge');
+    if (badge) {
+      if (res && res.unread_count > 0) {
+        badge.textContent = res.unread_count;
+        badge.style.display = 'inline-block';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+  } catch {}
+}
+
+async function renderTickets() {
+  const el = document.getElementById('page');
+  try {
+    let url = '/admin/support/tickets/?';
+    if (ticketsStatusFilter) url += `status=${encodeURIComponent(ticketsStatusFilter)}&`;
+    if (ticketsSearch) url += `search=${encodeURIComponent(ticketsSearch)}&`;
+    const res = await apiGet(withPageSize(url));
+    ticketsData = res.results || res || [];
+    pollAdminTicketUnreadCount();
+    renderTicketsTable();
+  } catch (e) {
+    el.innerHTML = errorHTML(e);
+  }
+}
+
+function setTicketsPage(p) {
+  ticketsPage = p;
+  renderTicketsTable();
+}
+
+function renderTicketsTable() {
+  const el = document.getElementById('page');
+  const filtered = ticketsData.filter(t => {
+    if (ticketsStatusFilter && t.status !== ticketsStatusFilter) return false;
+    if (ticketsSearch) {
+      const q = ticketsSearch.toLowerCase();
+      const subj = (t.subject || '').toLowerCase();
+      const user = `${t.user?.first_name || ''} ${t.user?.last_name || ''} ${t.user?.email || ''}`.toLowerCase();
+      if (!subj.includes(q) && !user.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const pg = paginateLocal(filtered, ticketsPage);
+
+  el.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1>🎫 مدیریت تیکت‌های پشتیبانی</h1>
+        <div class="page-header-sub">${filtered.length} تیکت ثبت شده</div>
+      </div>
+      <button class="btn btn-ghost" onclick="renderTickets()">🔄 بروزرسانی</button>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" placeholder="جستجو بر اساس موضوع، نام یا ایمیل کاربر…" value="${escapeHTML(ticketsSearch)}" oninput="ticketsSearch=this.value;ticketsPage=1;renderTicketsTable()" />
+        </div>
+        <select onchange="ticketsStatusFilter=this.value;ticketsPage=1;renderTickets()">
+          <option value="">همه وضعیت‌ها</option>
+          <option value="open" ${ticketsStatusFilter === 'open' ? 'selected' : ''}>باز (Open)</option>
+          <option value="answered" ${ticketsStatusFilter === 'answered' ? 'selected' : ''}>پاسخ داده شده (Answered)</option>
+          <option value="closed" ${ticketsStatusFilter === 'closed' ? 'selected' : ''}>بسته شده (Closed)</option>
+        </select>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>کاربر</th>
+              <th>موضوع تیکت</th>
+              <th>وضعیت</th>
+              <th>تاریخ ثبت</th>
+              <th>آخرین بروزرسانی</th>
+              <th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pg.items.length === 0
+              ? `<tr><td colspan="6"><div class="empty"><div class="empty-icon">🎫</div><div>تیکتی یافت نشد</div></div></td></tr>`
+              : pg.items.map(t => {
+                  const userName = (t.user?.first_name || '') + ' ' + (t.user?.last_name || '');
+                  return `<tr>
+                    <td>
+                      <strong>${escapeHTML(userName.trim() || t.user?.email || '—')}</strong><br>
+                      <span class="td-muted dir-ltr">${escapeHTML(t.user?.email || '')}</span>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:6px">
+                        ${t.unread ? '<span class="badge badge-rose" style="font-size:0.68rem;padding:2px 6px">جدید</span>' : ''}
+                        <strong>${escapeHTML(t.subject || '—')}</strong>
+                      </div>
+                    </td>
+                    <td>${statusBadge(t.status, TICKET_STATUS_MAP)}</td>
+                    <td class="td-muted">${fmtDate(t.created_at)}</td>
+                    <td class="td-muted">${fmtDate(t.updated_at)}</td>
+                    <td>
+                      <div class="row-actions">
+                        <button class="btn btn-ghost btn-sm" onclick="openAdminTicketModal('${t.id}')">💬 مشاهده و پاسخ</button>
+                        <select style="padding:3px 6px;font-size:0.75rem" onchange="changeAdminTicketStatusDirect('${t.id}', this.value)">
+                          <option value="open" ${t.status === 'open' ? 'selected' : ''}>باز</option>
+                          <option value="answered" ${t.status === 'answered' ? 'selected' : ''}>پاسخ داده شده</option>
+                          <option value="closed" ${t.status === 'closed' ? 'selected' : ''}>بسته</option>
+                        </select>
+                      </div>
+                    </td>
+                  </tr>`;
+                }).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${renderPagination(pg, 'setTicketsPage')}
+    </div>
+  `;
+}
+
+async function changeAdminTicketStatusDirect(ticketId, newStatus) {
+  try {
+    await apiPatch(`/admin/support/tickets/${ticketId}/status/`, { status: newStatus });
+    toast('وضعیت تیکت تغییر یافت.', 'success');
+    renderTickets();
+  } catch (e) {
+    toast(formatApiError(e), 'error');
+  }
+}
+
+async function openAdminTicketModal(ticketId) {
+  activeTicketModalId = ticketId;
+  openModal(
+    '💬 گفت‌وگوی پشتیبانی تیکت',
+    '<div class="loading-center"><div class="spinner"></div></div>',
+    '<button class="btn btn-ghost" onclick="closeModal()">بستن</button>',
+    true
+  );
+
+  await loadAdminTicketMessages(ticketId, false);
+
+  if (activeTicketPollInterval) clearInterval(activeTicketPollInterval);
+  activeTicketPollInterval = setInterval(() => {
+    if (activeTicketModalId === ticketId) {
+      loadAdminTicketMessages(ticketId, true);
+    }
+  }, 6000);
+}
+
+async function loadAdminTicketMessages(ticketId, isPoll = false) {
+  try {
+    const ticket = await apiGet(`/admin/support/tickets/${ticketId}/`);
+    const messages = ticket.messages || [];
+
+    const bodyEl = document.getElementById('modal-body');
+    const titleEl = document.getElementById('modal-title');
+    if (!bodyEl) return;
+
+    if (titleEl) {
+      titleEl.innerHTML = `💬 تیکت: ${escapeHTML(ticket.subject)} — ${statusBadge(ticket.status, TICKET_STATUS_MAP)}`;
+    }
+
+    const userName = (ticket.user?.first_name || '') + ' ' + (ticket.user?.last_name || '') || ticket.user?.email || 'کاربر';
+
+    let threadHTML = '';
+    if (messages.length === 0) {
+      threadHTML = '<div class="empty"><div class="empty-icon">📭</div><div>پیامی وجود ندارد</div></div>';
+    } else {
+      threadHTML = `
+        <div class="chat-thread" id="ticket-chat-thread">
+          ${messages.map(m => {
+            const isUser = m.sender_role === 'user';
+            const roleClass = isUser ? 'patient' : 'doctor';
+            const senderLabel = isUser
+              ? `👤 ${escapeHTML(userName)} (کاربر)`
+              : `🛡️ پشتیبانی (${escapeHTML(m.sender_name || 'ادمین')})`;
+
+            return `
+              <div class="chat-bubble ${roleClass}">
+                <div class="chat-sender">
+                  <span>${senderLabel}</span>
+                  <span class="badge ${isUser ? 'badge-blue' : 'badge-purple'}">${isUser ? 'کاربر' : 'پشتیبانی'}</span>
+                </div>
+                <div style="white-space:pre-wrap;margin-top:4px">${escapeHTML(m.body)}</div>
+                <div class="chat-time">${fmtDate(m.created_at)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    const currentThread = document.getElementById('ticket-chat-thread');
+    const existingCount = currentThread ? currentThread.querySelectorAll('.chat-bubble').length : -1;
+
+    if (!isPoll || existingCount !== messages.length) {
+      bodyEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:var(--bg2);border-radius:var(--radiusSm)">
+          <div>
+            <strong>کاربر:</strong> ${escapeHTML(userName)} (${escapeHTML(ticket.user?.email || '')})
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:0.8rem">تغییر وضعیت:</span>
+            <select id="modal-ticket-status" style="padding:4px 8px;font-size:0.8rem" onchange="changeAdminTicketStatusModal('${ticket.id}', this.value)">
+              <option value="open" ${ticket.status === 'open' ? 'selected' : ''}>باز</option>
+              <option value="answered" ${ticket.status === 'answered' ? 'selected' : ''}>پاسخ داده شده</option>
+              <option value="closed" ${ticket.status === 'closed' ? 'selected' : ''}>بسته</option>
+            </select>
+          </div>
+        </div>
+
+        ${threadHTML}
+
+        <div style="margin-top:14px;display:flex;gap:8px;align-items:flex-start">
+          <textarea id="admin-reply-body" class="form-control" rows="2" placeholder="متن پاسخ پشتیبانی را بنویسید…" style="flex:1;resize:vertical"></textarea>
+          <button id="btn-admin-reply" class="btn btn-primary" onclick="submitAdminTicketReply('${ticket.id}')" style="min-width:100px;height:42px">
+            ارسال پاسخ
+          </button>
+        </div>
+      `;
+
+      const threadEl = document.getElementById('ticket-chat-thread');
+      if (threadEl) {
+        threadEl.scrollTop = threadEl.scrollHeight;
+      }
+    }
+  } catch (e) {
+    if (!isPoll) {
+      const bodyEl = document.getElementById('modal-body');
+      if (bodyEl) bodyEl.innerHTML = errorHTML(e);
+    }
+  }
+}
+
+async function changeAdminTicketStatusModal(ticketId, newStatus) {
+  try {
+    await apiPatch(`/admin/support/tickets/${ticketId}/status/`, { status: newStatus });
+    toast('وضعیت تیکت تغییر یافت.', 'success');
+    loadAdminTicketMessages(ticketId, false);
+    renderTickets();
+  } catch (e) {
+    toast(formatApiError(e), 'error');
+  }
+}
+
+async function submitAdminTicketReply(ticketId) {
+  const input = document.getElementById('admin-reply-body');
+  const btn = document.getElementById('btn-admin-reply');
+  if (!input || !btn) return;
+
+  const body = input.value.trim();
+  if (!body) {
+    toast('لطفاً متن پاسخ را وارد کنید.', 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'در حال ارسال…';
+  try {
+    await apiPost(`/admin/support/tickets/${ticketId}/messages/`, { body });
+    toast('پاسخ با موفقیت ارسال شد.', 'success');
+    input.value = '';
+    await loadAdminTicketMessages(ticketId, false);
+    renderTickets();
+  } catch (e) {
+    toast(formatApiError(e), 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'ارسال پاسخ';
+  }
 }

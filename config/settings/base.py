@@ -2,6 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from decouple import config
+from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -50,6 +51,7 @@ LOCAL_APPS = [
     "apps.payments",
     "apps.categories",
     "apps.chat",
+    "apps.support",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -92,7 +94,6 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
-ASGI_APPLICATION = "config.asgi.application"
 
 # ── Database ───────────────────────────────────────
 DATABASES = {
@@ -209,10 +210,6 @@ CELERY_TASK_ROUTES = {
     "apps.appointments.tasks.*": {"queue": "appointments"},
     "apps.notifications.tasks.*": {"queue": "notifications"},
 }
-# ── Password Validation ────────────────────────────
-FRONTEND_PASSWORD_RESET_URL = config(
-    "FRONTEND_PASSWORD_RESET_URL", default="http://localhost:3000/reset-password"
-)
 
 # ── Password Validation ────────────────────────────
 AUTH_PASSWORD_VALIDATORS = [

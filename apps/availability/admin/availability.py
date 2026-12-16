@@ -20,7 +20,7 @@ class WorkingHourAdmin(admin.ModelAdmin):
         "provider__user__first_name",
         "provider__user__last_name",
         "provider__organization__name",
-        "provider__specialty",
+        "provider__specialties__name",
     )
     readonly_fields = ("id", "created_at", "updated_at")
 

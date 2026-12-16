@@ -26,11 +26,11 @@ def send_message(*, conversation, sender, msg_type=MessageType.TEXT, content="",
         if attachment:
             raise ValidationError({"attachment": ["Text messages cannot have attachments."]})
 
-    elif msg_type in [MessageType.IMAGE, MessageType.DOCUMENT]:
+    elif msg_type in [MessageType.IMAGE, MessageType.DOCUMENT, MessageType.VOICE]:
         if not attachment:
             raise ValidationError({"attachment": [f"Attachment is required for {msg_type} messages."]})
-
         real_mime_type = validate_and_get_mime_type(attachment, msg_type)
+
 
     message = Message.objects.create(
         conversation=conversation,

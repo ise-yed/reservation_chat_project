@@ -68,7 +68,7 @@ class WorkingHourListCreateView(generics.ListCreateAPIView):
         "provider__user__first_name",
         "provider__user__last_name",
         "provider__organization__name",
-        "provider__specialty",
+        "provider__specialties__name",
     ]
     ordering_fields = ["weekday", "start_time", "created_at"]
     ordering = ["weekday", "start_time"]

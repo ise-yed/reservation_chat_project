@@ -85,8 +85,9 @@ class MessageListCreateView(generics.ListCreateAPIView):
             attachment=serializer.validated_data.get("attachment"),
         )
 
-        output_serializer = MessageReadSerializer(message)
+        output_serializer = MessageReadSerializer(message, context={"request": request})
         return Response(output_serializer.data, status=status.HTTP_201_CREATED)
+
 
 
 class MessageDetailView(APIView):

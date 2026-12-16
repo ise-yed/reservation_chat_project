@@ -13,7 +13,7 @@ def get_active_providers() -> QuerySet[ProviderProfile]:
         ProviderProfile.objects.filter(is_active=True, organization__is_active=True)
         .select_related("user", "organization", "branch")
         .prefetch_related("specialties")
-        .order_by("-created_at")
+        .order_by("-created_at").distinct()
     )
 
 
@@ -44,7 +44,7 @@ def get_organization_providers(
         ProviderProfile.objects.filter(organization=organization)
         .select_related("user", "organization", "branch")
         .prefetch_related("specialties")
-        .order_by("-created_at")
+        .order_by("-created_at").distinct()
     )
 
     if not include_inactive:

@@ -18,7 +18,7 @@ def get_active_offerings() -> QuerySet[Offering]:
             "provider__branch",
             "specialty",
         )
-        .order_by("-created_at")
+        .order_by("-created_at").distinct()
     )
 
 

@@ -72,7 +72,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if handler:
             await handler(self, data)
 
-    # ... (متدهای _handle_typing_start، _handle_typing_stop و _handle_seen دقیقاً مثل قبل هستند)
     async def _handle_typing_start(self, data):
         await self._broadcast_typing(is_typing=True)
 

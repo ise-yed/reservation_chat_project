@@ -9,7 +9,6 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
 
-FRONTEND_PASSWORD_RESET_URL = "http://localhost:3000/reset-password"
 
 CACHES = {
     "default": {

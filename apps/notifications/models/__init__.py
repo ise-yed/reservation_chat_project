@@ -5,5 +5,5 @@ __all__ = [
     "UUIDEncoder",
     "Notification",
     "NotificationDelivery",
-    FCMDevice
+    "FCMDevice"
 ]
